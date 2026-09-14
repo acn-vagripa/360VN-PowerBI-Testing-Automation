@@ -1,0 +1,23 @@
+{
+  "name": "360VN-Automation",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test:e2e": "cross-env NODE_OPTIONS=--import=tsx cucumber-js",
+    "test:e2e:headed": "cross-env NODE_OPTIONS=--import=tsx HEADLESS=false cucumber-js"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^10.8.0",
+    "@playwright/test": "^1.46.0",
+    "@types/node": "^22.0.0",
+    "cross-env": "^7.0.3",
+    "prettier": "^3.3.1",
+    "tsx": "^4.23.13",
+    "typescript": "^5.2.2",
+    "vite": "^5.2.0"
+  }
+}
