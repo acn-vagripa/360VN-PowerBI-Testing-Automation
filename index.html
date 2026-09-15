@@ -5,6 +5,7 @@
   <link rel="icon" type="image/svg+xml" href="/webstorm-icon-logo.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>WS playground</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -25,11 +26,95 @@
       <p class="counter-value" id="counter-value"></p>
     </div>
     <div class="counter-interaction">
-      <button id="increaseByOne" type="button">+1</button>
-      <button id="increaseByTwo" type="button">+2</button>
-      <button id="decreaseByOne" type="button">-1</button>
-      <button id="decreaseByTwo" type="button">-2</button>
+      <button id="increaseByOne" type="button" class="btn btn-outline-primary btn-sm">+1</button>
+      <button id="increaseByTwo" type="button" class="btn btn-outline-primary btn-sm">+2</button>
+      <button id="decreaseByOne" type="button" class="btn btn-outline-secondary btn-sm">-1</button>
+      <button id="decreaseByTwo" type="button" class="btn btn-outline-secondary btn-sm">-2</button>
     </div>
+  </section>
+
+  <section class="playground-form container my-5" style="max-width: 640px;">
+    <h2 class="mb-4">Form Playground</h2>
+    <form id="playground-form" class="text-start">
+      <div class="mb-3">
+        <label for="username" class="form-label">Username</label>
+        <input id="username" name="username" type="text" class="form-control" placeholder="Enter your name" />
+      </div>
+
+      <div class="mb-3">
+        <label for="email" class="form-label">Email</label>
+        <input id="email" name="email" type="email" class="form-control" placeholder="you@example.com" />
+      </div>
+
+      <div class="mb-3">
+        <label for="password" class="form-label">Password</label>
+        <input id="password" name="password" type="password" class="form-control" placeholder="Password" />
+      </div>
+
+      <div class="mb-3">
+        <label for="age" class="form-label">Age</label>
+        <input id="age" name="age" type="number" class="form-control" min="0" max="120" />
+      </div>
+
+      <div class="mb-3">
+        <label for="birthday" class="form-label">Birthday</label>
+        <input id="birthday" name="birthday" type="date" class="form-control" />
+      </div>
+
+      <div class="mb-3">
+        <label for="volume" class="form-label">Volume</label>
+        <input id="volume" name="volume" type="range" class="form-range" min="0" max="100" value="50" />
+      </div>
+
+      <div class="mb-3">
+        <label for="favorite-color" class="form-label">Favorite color</label>
+        <input id="favorite-color" name="favorite-color" type="color" class="form-control form-control-color" value="#ff0000" />
+      </div>
+
+      <fieldset class="mb-3">
+        <legend class="col-form-label">Subscribe to newsletter?</legend>
+        <div class="form-check form-check-inline">
+          <input id="subscribe-yes" class="form-check-input" type="radio" name="subscribe" value="yes" />
+          <label class="form-check-label" for="subscribe-yes">Yes</label>
+        </div>
+        <div class="form-check form-check-inline">
+          <input id="subscribe-no" class="form-check-input" type="radio" name="subscribe" value="no" />
+          <label class="form-check-label" for="subscribe-no">No</label>
+        </div>
+      </fieldset>
+
+      <div class="mb-3 form-check">
+        <input id="accept-terms" class="form-check-input" type="checkbox" name="accept-terms" />
+        <label class="form-check-label" for="accept-terms">I accept the terms</label>
+      </div>
+
+      <div class="mb-3">
+        <label for="country" class="form-label">Country</label>
+        <select id="country" name="country" class="form-select">
+          <option value="">-- Select --</option>
+          <option value="vn">Vietnam</option>
+          <option value="us">United States</option>
+          <option value="jp">Japan</option>
+        </select>
+      </div>
+
+      <div class="mb-3">
+        <label for="bio" class="form-label">Bio</label>
+        <textarea id="bio" name="bio" class="form-control" rows="4" placeholder="Tell us about yourself"></textarea>
+      </div>
+
+      <div class="mb-3">
+        <label for="avatar" class="form-label">Avatar</label>
+        <input id="avatar" name="avatar" type="file" class="form-control" accept="image/*" />
+      </div>
+
+      <div class="mb-3 d-flex gap-2">
+        <button id="submit-form" type="submit" class="btn btn-primary">Submit</button>
+        <button id="reset-form" type="reset" class="btn btn-secondary">Reset</button>
+      </div>
+
+      <p id="form-result" class="fw-semibold text-success"></p>
+    </form>
   </section>
 </main>
 <footer class="technologies">
