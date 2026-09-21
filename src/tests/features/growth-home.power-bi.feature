@@ -10,7 +10,8 @@ Feature: Power BI Automation
     Then I type "VC+1b0HQl=94yxm,!h3i" into the "Password" field
     Then I click the "idSIButton9" button
     Then I wait for the page to load
-    Then I wait for 20 seconds
+    Then I wait for the dashboard report to finish loading
+    Then I wait for 60 seconds
     Then I extract dashboard data to CSV
-    Then Pause the test execution
+    Then I wait for 15 seconds
 

@@ -1,5 +1,4 @@
-import { Given, Then } from "@cucumber/cucumber";
-import { expect } from "@playwright/test";
+import { Given } from "@cucumber/cucumber";
 import type { CustomWorld } from "../support/world";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:5173";
