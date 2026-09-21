@@ -6,7 +6,7 @@ import { events } from "../support/events";
 When(
   "I type {string} into the {string} field",
   async function (this: CustomWorld, value: string, id: string) {
-    await events.typeById(this.page!, id, value);
+    await events.typeByPlaceholder(this.page!, id, value);
   },
 );
 

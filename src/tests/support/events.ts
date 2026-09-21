@@ -80,5 +80,9 @@ export const events = {
   async getTextById(page: Page, id: string) {
     return page.locator(`#${id}`).innerText();
   },
+
+  async waitForPageLoad(page: Page, state: "load" | "domcontentloaded" | "networkidle" = "load") {
+      await page.waitForLoadState(state);
+  },
 };
 

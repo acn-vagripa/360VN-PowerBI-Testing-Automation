@@ -36,8 +36,10 @@ Feature: Playground form inputs
 
   Scenario: Toggle the terms checkbox
     When I check the "accept-terms" checkbox
+    Then I wait for 5 seconds
     Then the "accept-terms" checkbox should be checked
     When I uncheck the "accept-terms" checkbox
+    Then I wait for 5 seconds
     Then the "accept-terms" checkbox should not be checked
 
   Scenario: Choose a country from the dropdown
