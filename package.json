@@ -7,9 +7,11 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "npm run test:e2e:headed -- src/tests/features/growth-home.power-bi.feature --name 'Power BI Automation Dashboard'",
+    "test": "npm run test:e2e:headed -- src/tests/features/growth-home.power-bi.feature --name '^Power BI Automation Dashboard$'",
+    "test:ocr": "npm run test:e2e:headed -- src/tests/features/growth-home.power-bi.feature --name 'OCR fallback'",
     "test:e2e": "cross-env NODE_OPTIONS=--import=tsx cucumber-js",
-    "test:e2e:headed": "cross-env NODE_OPTIONS=--import=tsx HEADLESS=false cucumber-js"
+    "test:e2e:headed": "cross-env NODE_OPTIONS=--import=tsx HEADLESS=false cucumber-js",
+    "convert:kpi": "tsx scripts/convert-powerbi-kpi.ts"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^10.8.0",
@@ -17,6 +19,7 @@
     "@types/node": "^22.0.0",
     "cross-env": "^7.0.3",
     "prettier": "^3.3.1",
+    "tesseract.js": "^7.0.0",
     "tsx": "^4.23.13",
     "typescript": "^5.2.2",
     "vite": "^5.2.0"
