@@ -1,15 +1,18 @@
 /**
- * Converts a Power BI DOM-export CSV (as produced by
+ * Converts two Power BI DOM-export CSVs (as produced by
  * `src/tests/steps/power-bi.steps.ts` → "I extract dashboard data via DOM to
- * CSV", columns: Visual Index, Extracted Text) into a flat KPI comparison
- * CSV with columns: Area, Key, UAT. The Prod/Status columns from the target
- * comparison format are intentionally omitted here - this script only
- * produces the UAT-side values; a separate Prod export can be diffed
- * against this output later.
+ * CSV", columns: Visual Index, Extracted Text) - one from the UAT
+ * environment, one from Prod - into a single flat KPI comparison CSV with
+ * columns: Area, Key, UAT, Prod, Status. Each KPI is matched across the two
+ * environments by its (Area, Key) pair; Status is "passed" when the UAT and
+ * Prod values are identical (after whitespace normalization) and "failed"
+ * otherwise, including when a KPI is present in only one environment.
  *
  * Usage:
- *   npx tsx scripts/convert-powerbi-kpi.ts [inputPath] [outputPath]
- *   (defaults: downloads/powerbi-dom-export.csv -> downloads/powerbi-kpi-report.csv)
+ *   npx tsx scripts/convert-powerbi-kpi.ts [uatInputPath] [prodInputPath] [outputPath]
+ *   (defaults: downloads/powerbi-dom-export-uat.csv,
+ *              downloads/powerbi-dom-export-prod.csv
+ *              -> downloads/powerbi-kpi-report.csv)
  *
  * Security & data-integrity note: input is read from the local filesystem
  * only (no network/user-supplied URLs), and all output fields are
@@ -230,12 +233,14 @@ interface KpiRow {
 }
 
 /**
- * Converts a Power BI DOM-export CSV into a flat Area/Key/UAT KPI CSV.
+ * Parses a single Power BI DOM-export CSV's rows into flat (Area, Key,
+ * Value) KPI entries. Factored out of `convert()` so the same extraction
+ * logic can be run independently against both the UAT and Prod export
+ * files before merging their results.
  *
- * @param inputPath Absolute path to the source `powerbi-dom-export.csv`.
- * @param outputPath Absolute path to write the resulting KPI CSV to.
+ * @param inputPath Absolute path to a `powerbi-dom-export*.csv` file.
  */
-function convert(inputPath: string, outputPath: string): void {
+function extractKpiRows(inputPath: string): KpiRow[] {
   const content = fs.readFileSync(inputPath, 'utf-8');
   const [, ...dataRows] = parseCsv(content); // drop header row
 
@@ -279,25 +284,84 @@ function convert(inputPath: string, outputPath: string): void {
     }
   }
 
-  const lines = [
-    'Area,Key,UAT',
-    ...kpiRows.map(
-      (r) => `${toCsvField(r.area)},${toCsvField(r.key)},${toCsvField(r.uat)}`,
-    ),
-  ];
-  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  fs.writeFileSync(outputPath, lines.join('\n'), 'utf-8');
-  console.log(`KPI CSV written to: ${outputPath} (${kpiRows.length} rows)`);
+  return kpiRows;
 }
 
-const [, , inputArg, outputArg] = process.argv;
+/** Normalizes a KPI value for equality comparison (whitespace-insensitive). */
+function normalizeValue(value: string): string {
+  return value.replace(/\s+/g, '').trim();
+}
+
+/**
+ * Converts a pair of Power BI DOM-export CSVs (UAT + Prod) into a single
+ * flat Area/Key/UAT/Prod/Status KPI comparison CSV. KPIs are matched across
+ * environments by their (Area, Key) pair; unmatched KPIs (present in only
+ * one environment) are still emitted, with the missing side left blank and
+ * Status forced to "failed" so the discrepancy is never silently dropped.
+ *
+ * @param uatInputPath Absolute path to the UAT `powerbi-dom-export` CSV.
+ * @param prodInputPath Absolute path to the Prod `powerbi-dom-export` CSV.
+ * @param outputPath Absolute path to write the resulting KPI CSV to.
+ */
+function convert(
+  uatInputPath: string,
+  prodInputPath: string,
+  outputPath: string,
+): void {
+  const uatRows = extractKpiRows(uatInputPath);
+  const prodRows = extractKpiRows(prodInputPath);
+
+  // Map Prod rows by "Area\u0000Key" for O(1) lookup while merging, keeping
+  // this an O(n) merge overall rather than an O(n*m) nested scan.
+  const prodByKey = new Map<string, string>();
+  for (const row of prodRows) {
+    prodByKey.set(`${row.area}\u0000${row.key}`, row.uat);
+  }
+
+  const matchedProdKeys = new Set<string>();
+  const lines = ['Area,Key,UAT,Prod,Status'];
+
+  for (const row of uatRows) {
+    const mapKey = `${row.area}\u0000${row.key}`;
+    const prodValue = prodByKey.get(mapKey);
+    matchedProdKeys.add(mapKey);
+    const status =
+      prodValue !== undefined && normalizeValue(prodValue) === normalizeValue(row.uat)
+        ? 'passed'
+        : 'failed';
+    lines.push(
+      `${toCsvField(row.area)},${toCsvField(row.key)},${toCsvField(row.uat)},${toCsvField(prodValue ?? '')},${toCsvField(status)}`,
+    );
+  }
+
+  // Emit any Prod-only KPIs (no matching UAT row) so they aren't silently
+  // dropped from the comparison - always "failed" since UAT has no value.
+  for (const row of prodRows) {
+    const mapKey = `${row.area}\u0000${row.key}`;
+    if (matchedProdKeys.has(mapKey)) continue;
+    lines.push(
+      `${toCsvField(row.area)},${toCsvField(row.key)},${toCsvField('')},${toCsvField(row.uat)},${toCsvField('failed')}`,
+    );
+  }
+
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, lines.join('\n'), 'utf-8');
+  console.log(
+    `KPI comparison CSV written to: ${outputPath} (${lines.length - 1} rows)`,
+  );
+}
+
+const [, , uatInputArg, prodInputArg, outputArg] = process.argv;
 const downloadsDir = path.resolve(process.cwd(), 'downloads');
-const inputPath = inputArg
-  ? path.resolve(inputArg)
-  : path.join(downloadsDir, 'powerbi-dom-export.csv');
+const uatInputPath = uatInputArg
+  ? path.resolve(uatInputArg)
+  : path.join(downloadsDir, 'powerbi-dom-export-uat.csv');
+const prodInputPath = prodInputArg
+  ? path.resolve(prodInputArg)
+  : path.join(downloadsDir, 'powerbi-dom-export-prod.csv');
 const outputPath = outputArg
   ? path.resolve(outputArg)
   : path.join(downloadsDir, 'powerbi-kpi-report.csv');
 
-convert(inputPath, outputPath);
+convert(uatInputPath, prodInputPath, outputPath);
 
