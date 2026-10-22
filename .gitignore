@@ -15,6 +15,10 @@ dist-ssr
 # Test reports (auto-generated)
 reports/
 
+# Secrets - never commit real credentials/tokens (see .env.example for the
+# documented variable names).
+.env
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

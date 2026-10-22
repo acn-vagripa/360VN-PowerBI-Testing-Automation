@@ -7,12 +7,15 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "npm run test:e2e:headed -- src/tests/features/growth-home.power-bi.feature",
-    "test:uat": "npm run test:e2e:headed -- src/tests/features/growth-home.power-bi.feature --tags '@uat'",
-    "test:prod": "npm run test:e2e:headed -- src/tests/features/growth-home.power-bi.feature --tags '@prod'",
-    "test:ocr": "npm run test:e2e:headed -- src/tests/features/growth-home.power-bi.feature --name 'OCR fallback'",
+    "test": "npm run test:e2e:headed -- --profile demo",
+    "test:uat": "npm run test:e2e:headed -- --profile uat",
+    "test:prod": "npm run test:e2e:headed -- --profile prod",
+    "test:compare": "npm run test:e2e:headed -- --profile compare",
+    "test:ocr": "npm run test:e2e:headed -- --profile ocr",
     "test:e2e": "cross-env NODE_OPTIONS=--import=tsx cucumber-js",
     "test:e2e:headed": "cross-env NODE_OPTIONS=--import=tsx HEADLESS=false cucumber-js",
+    "test:e2e:trace": "cross-env NODE_OPTIONS=--import=tsx HEADLESS=false TRACE=true HIGHLIGHT_CLICKS=true cucumber-js",
+    "trace:show": "playwright show-trace",
     "convert:kpi": "tsx scripts/convert-powerbi-kpi.ts"
   },
   "devDependencies": {
@@ -26,5 +29,8 @@
     "tsx": "^4.23.13",
     "typescript": "^5.2.2",
     "vite": "^5.2.0"
+  },
+  "dependencies": {
+    "powerbi-client": "^2.25.0"
   }
 }
