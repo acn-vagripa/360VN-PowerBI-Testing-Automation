@@ -11,9 +11,11 @@ node_modules
 dist
 dist-ssr
 *.local
-
+traces
+eng.traineddata
 # Test reports (auto-generated)
 reports/
+downloads/*
 
 # Secrets - never commit real credentials/tokens (see .env.example for the
 # documented variable names).

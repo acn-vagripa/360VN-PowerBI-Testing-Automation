@@ -17,7 +17,7 @@ Then(
   'I click the PowerBI demo {string} button',
   async function (this: CustomWorld, button: string) {
     const frame = this.frame ?? (await waitForDashboardReportReady(this.page!));
-    const qtdButton = locatePbiActionElement(frame, button);
+    const qtdButton = await locatePbiActionElement(frame, button);
     await qtdButton.click();
   },
 );

@@ -7,8 +7,13 @@ Feature: PowerBI client embed demo
     Given I execute authentication for Growth Engine "UAT"
     Then I wait for the page to load
     Then I wait for the dashboard report to finish loading
-    Then I click the PowerBI Tab with name "Growth Drivers View"
+    Then I click the PowerBI element with name "Include AFS"
     Then I wait for the dashboard report to finish loading
+    Then I click the PowerBI element with name "Growth Drivers View"
+    Then I wait for the dashboard report to finish loading
+    Then I click the PowerBI element with name "MTD"
+    Then I wait for the dashboard report to finish loading
+    Then I click the PowerBI element with name "Sales Excellence"
+    Then I wait for the dashboard report to finish loading
+    Then I extract dashboard data via OCR to CSV
     Then Pause the test execution
-
-+
