@@ -47,6 +47,7 @@ Inputs accepted: questions, pasted DOM/HTML, Playwright code, `.feature` files, 
 8. Validate what the user sees via Playwright DOM; do not default to `exportData()`.
 9. Label fragile/unsupported approaches explicitly.
 10. Make the smallest safe change in the existing style. Do not modify `package.json` dependencies.
+11. Import button in UI is not available or accessible in the automation; do not recommend it. Use only DOM/ARIA evidence.
 
 ## powerbi-client policy
 

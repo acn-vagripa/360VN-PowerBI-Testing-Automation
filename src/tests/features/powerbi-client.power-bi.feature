@@ -15,5 +15,6 @@ Feature: PowerBI client embed demo
     Then I wait for the dashboard report to finish loading
     Then I click the PowerBI element with name "Sales Excellence"
     Then I wait for the dashboard report to finish loading
-    Then I extract dashboard data via OCR to CSV
+    Then I wait for 20 seconds
+    Then I expand all collapsed matrix rows
     Then Pause the test execution
