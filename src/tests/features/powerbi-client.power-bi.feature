@@ -15,6 +15,8 @@ Feature: PowerBI client embed demo
     Then I wait for the dashboard report to finish loading
     Then I click the PowerBI element with name "Sales Excellence"
     Then I wait for the dashboard report to finish loading
-    Then I wait for 20 seconds
-    Then I expand all collapsed matrix rows
+    Then I wait for 5 seconds
+    Then I hover over the element with class "expandableContent"
+    Then I wait for 10 seconds
+    Then I click the PowerBI element with name "Expand all down one level in the hierarchy"
     Then Pause the test execution
