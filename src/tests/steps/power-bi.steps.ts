@@ -61,7 +61,7 @@ Given(
         .catch(() => false);
 
       if (lightboxAppeared) {
-        //  Page Title should contain
+        // Page Title should contain
         await expect(this.page!).toHaveTitle(new RegExp('Sign in to your account'),);
         // I type username
         await events.typeByPlaceholder(this.page!, 'Email, phone, or Skype', username,);
@@ -185,10 +185,7 @@ Then(
   'I extract dashboard data via DOM to CSV',
   async function (this: CustomWorld) {
     const frame = await waitForDashboardReportReady(this.page!);
-    // Namespace the output file by environment (uat/prod) when known.
-    // The path always resolves to the same file name for a given
-    // environment, so each run intentionally replaces the previous
-    // export instead of accumulating suffixed files.
+    // Namespace the output file by environment (uat/prod) when known. The path always resolves to the same file name for a given environment, so each run intentionally replaces the previous export instead of accumulating suffixed files.
     const baseName = this.growthEngineEnvironment
       ? `powerbi-dom-export-${this.growthEngineEnvironment}`
       : 'powerbi-dom-export';

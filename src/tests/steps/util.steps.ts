@@ -21,13 +21,11 @@ Then(
       error instanceof Error && /has been closed/i.test(error.message);
 
     try {
-      // Give Playwright its own timeout (shorter than the step timeout above)
-      // so this catch block - not Cucumber's step timeout - reports the failure.
+      // Give Playwright its own timeout (shorter than the step timeout above) so this catch block - not Cucumber's step timeout - reports the failure.
       await this.page!.waitForLoadState('load');
     } catch (error) {
       if (isClosedError(error)) {
-        // The original page/tab was likely replaced (e.g. an SSO redirect
-        // opened a new tab). Try to recover by adopting the last open page.
+        // The original page/tab was likely replaced (e.g. an SSO redirect opened a new tab). Try to recover by adopting the last open page.
         const openPages =
           this.context?.pages().filter((p) => !p.isClosed()) ?? [];
         const recoveredPage = openPages.at(-1);

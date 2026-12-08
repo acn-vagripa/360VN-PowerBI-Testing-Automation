@@ -37,9 +37,7 @@ function setupPowerBiDemo() {
         setStatus(`Report failed to load: ${JSON.stringify(detail)}`);
       });
     } catch (error) {
-      // Missing/invalid config (e.g. no access token configured) is expected
-      // in environments without real Power BI credentials - surface it as a
-      // readable status message instead of letting it throw unhandled.
+      // Missing/invalid config (e.g. no access token configured) is expected in environments without real Power BI credentials - surface it as a readable status message instead of letting it throw unhandled.
       const reason = error instanceof Error ? error.message : String(error);
       setStatus(`Embed configuration error: ${reason}`);
       exportButton.disabled = true;
