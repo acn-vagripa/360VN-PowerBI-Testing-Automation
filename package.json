@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=12.2.3"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -16,10 +20,10 @@
     "test:e2e:headed": "cross-env NODE_OPTIONS=--import=tsx HEADLESS=false cucumber-js",
     "test:e2e:trace": "cross-env NODE_OPTIONS=--import=tsx HEADLESS=false TRACE=true HIGHLIGHT_CLICKS=true cucumber-js",
     "trace:show": "playwright show-trace",
-    "convert:kpi": "tsx scripts/convert-powerbi-kpi.ts"
+    "convert:kpi": "tsx src/tests/functions/convert-powerbi-kpi.ts"
   },
   "devDependencies": {
-    "@cucumber/cucumber": "^10.8.0",
+    "@cucumber/cucumber": "^12.9.0",
     "@playwright/test": "^1.46.0",
     "@types/node": "^22.0.0",
     "cross-env": "^7.0.3",
