@@ -10,7 +10,6 @@ export interface TableColumn {
   label: string;
   ariaColIndex: number;
   groupPath: string[];
-  format?: TableColumnFormat;
   description?: string;
 }
 
@@ -28,10 +27,9 @@ export interface TableRow {
 export interface TableCell {
   value: string | number | null;
   displayValue?: string;
-  indicator?: TableCellIndicator;
 }
 
-export interface TableExtractionMetadata {
+interface TableExtractionMetadata {
   extractedAt: string;
   initialRenderedRowCount: number;
   collectedRowCount: number;
@@ -43,11 +41,40 @@ export interface TableExtractionMetadata {
   collapsedRowCount: number;
 }
 
-export type TableColumnFormat =
-  | 'text'
-  | 'number'
-  | 'percent'
-  | 'currency'
-  | 'basisPoints';
+export interface RawColumnHeader {
+  rowIndex: number | null;
+  colIndex: number;
+  label: string;
+}
 
-export type TableCellIndicator = 'good' | 'warning' | 'bad';
+export interface RawCell {
+  colIndex: number;
+  value: string;
+}
+
+export interface RawRow {
+  rowIndex: number | null;
+  label: string;
+  level?: number;
+  indent?: number;
+  hasChildren?: boolean;
+  isExpanded?: boolean;
+  cells: RawCell[];
+}
+
+export interface RawMatrixSnapshot {
+  name: string;
+  headers: RawColumnHeader[];
+  rows: RawRow[];
+  ariaRowCount?: number;
+  ariaColCount?: number;
+}
+
+export interface ScrollResult {
+  available: boolean;
+  top: number;
+  maxTop: number;
+  clientHeight: number;
+  changed: boolean;
+  originalTop: number;
+}

@@ -11,8 +11,6 @@ Feature: PowerBI client embed demo
     Then I wait for 10 seconds
     Then I click the PowerBI element with name "Growth Drivers View"
     Then I wait for the dashboard report to finish loading
-    Then I click the PowerBI element with name "Sales Excellence"
-    Then I wait for the dashboard report to finish loading
     Then I click drill down button of table with label "Expand all down one level in the hierarchy"
     Then I wait for the dashboard report to finish loading
     Then I wait for 5 seconds

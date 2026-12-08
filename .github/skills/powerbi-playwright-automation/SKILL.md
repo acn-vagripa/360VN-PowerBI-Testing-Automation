@@ -31,7 +31,7 @@ Inputs accepted: questions, pasted DOM/HTML, Playwright code, `.feature` files, 
 - World (`CustomWorld`): `browser`, `context`, `page`, `frame?: Frame`, `growthEngineEnvironment?`. Hooks launch Chromium in `BeforeAll`, create context/page in `Before`; env flags: `HEADLESS`, `DEVTOOLS`, `SLOW_MO_MS`, `TRACE`, `STEP_TIMEOUT_MS` (default 60 s).
 - No page-object classes. DOM/iframe logic lives in `support/utility.ts`: `waitForDashboardReportReady(page)` returns the report `Frame` (stored in `this.frame`), `locatePbiActionElement(frame, label)`, `extractVisualDataViaDom`, `extractVisualDataViaOcr`. Follow this utility-function pattern; keep DOM logic out of steps.
 - Known caveat: `waitForDashboardReportReady` falls back to the **first iframe** when no `src` fragment matches, and polls with `waitForTimeout`. Do not copy those patterns into new code.
-- `powerbi-client` is imported only in `scripts/powerbiEmbed.ts` (a local demo page, `powerbi-demo.html`), **not** in the automation against the real application. It cannot reach the application's own report instance.
+- `powerbi-client` is imported only in `../../../src/tests/functions/powerbiEmbed.ts` (a local demo page, `powerbi-demo.html`), **not** in the automation against the real application. It cannot reach the application's own report instance.
 - Existing Copilot instructions elsewhere: user-level instructions (security, a11y, green software, generated-code marker comment, JSDoc headers). Follow them.
 - Skill format: Agent Skills — `.github/skills/<name>/SKILL.md` with `name`/`description` frontmatter.
 

@@ -20,7 +20,7 @@
     "test:e2e:headed": "cross-env NODE_OPTIONS=--import=tsx HEADLESS=false cucumber-js",
     "test:e2e:trace": "cross-env NODE_OPTIONS=--import=tsx HEADLESS=false TRACE=true HIGHLIGHT_CLICKS=true cucumber-js",
     "trace:show": "playwright show-trace",
-    "convert:kpi": "tsx scripts/convert-powerbi-kpi.ts"
+    "convert:kpi": "tsx src/tests/functions/convert-powerbi-kpi.ts"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^12.9.0",
