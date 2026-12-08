@@ -52,11 +52,10 @@ Then(
         }
       }
 
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`Page failed to finish loading: ${reason}`);
-    }
-  },
-);
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Page failed to finish loading: ${reason}`);
+  }
+});
 
 Then(
   'I wait for the element with selector {string} to be visible',
@@ -80,15 +79,12 @@ Then(
   },
 );
 
-
 When(
   'I type {string} into the {string} field',
   async function (this: CustomWorld, value: string, id: string) {
     await events.typeByPlaceholder(this.page!, id, value);
   },
 );
-
-
 
 When(
   'I set the {string} range to {string}',
@@ -132,6 +128,29 @@ When(
   },
 );
 
+When(
+  'I hover over the element with class {string}',
+  async function (this: CustomWorld, className: string) {
+    // Prefer the Power BI report iframe; fall back to the top-level page.
+    await events.hoverByClass(this.frame ?? this.page!, className);
+  },
+);
+
+When(
+  'I click the button with id {string}',
+  async function (this: CustomWorld, id: string) {
+    await events.clickById(this.frame ?? this.page!, id);
+  }
+);
+
+
+When(
+  'I click the button with class {string} and Id {string}',
+  async function (this: CustomWorld, label: string, id: string) {
+    await events.clickByIdInVisual(this.frame ?? this.page!, label, id);
+  }
+);
+
 Then(
   'the {string} field should have value {string}',
   async function (this: CustomWorld, id: string, expected: string) {
@@ -163,4 +182,3 @@ Then(
     expect(text).toContain(expected);
   },
 );
-
