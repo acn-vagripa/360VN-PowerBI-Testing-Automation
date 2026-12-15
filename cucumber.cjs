@@ -1,3 +1,20 @@
+// Make TypeScript steps loadable even when cucumber-js is launched without
+// `NODE_OPTIONS=--import=tsx` (e.g. IDE gutter/run configurations).
+// Register tsx in this process, and export NODE_OPTIONS so parallel workers inherit it.
+if (!/--import[= ]tsx/.test(process.env.NODE_OPTIONS || '')) {
+  require('tsx/esm/api').register();
+  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --import=tsx`.trim();
+}
+
+// Run headed by default locally (IDE runs don't set HEADLESS). Set HEADLESS=true (or CI) to force headless.
+if (process.env.HEADLESS === undefined && !process.env.CI) {
+  process.env.HEADLESS = 'false';
+}
+
+// When a .feature file is passed on the CLI (IDE run), don't merge it with the profile's paths.
+const cliHasFeature = process.argv.slice(2).some((a) => /\.feature(:\d+)?$/.test(a));
+const allFeatures = cliHasFeature ? [] : ['src/tests/features/**/*.feature'];
+
 const common = {
   import: ['src/tests/steps/**/*.ts', 'src/tests/support/**/*.ts'],
   format: [
@@ -20,7 +37,7 @@ const common = {
 module.exports = {
   default: {
     ...common,
-    paths: ['src/tests/features/**/*.feature'],
+    paths: allFeatures,
   },
   demo: {
     ...common,

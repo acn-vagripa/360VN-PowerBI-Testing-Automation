@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import type { Frame, Locator } from '@playwright/test';
 import type {
   TableCell,
@@ -11,7 +9,7 @@ import type {
   RawMatrixSnapshot,
   ScrollResult
 } from '../model/table.model.ts';
-import { downloadsDir } from '../support/utility.ts';
+import { slugify, writeUniqueJsonFile } from '../support/utility.ts';
 
 const MAX_SCROLL_ITERATIONS = 1000;
 const SCROLL_CHANGE_TIMEOUT_MS = 3000;
@@ -26,12 +24,6 @@ function createColumnId(label: string, colIndex: number): string {
   return `${slugify(label) || 'column'}-${colIndex}`;
 }
 
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-}
 
 // Extracts headers and currently rendered data rows from one compatible grid.
 async function snapshotMatrix(root: Locator): Promise<RawMatrixSnapshot> {
@@ -315,40 +307,11 @@ function buildRows(
   return roots;
 }
 
-// Writes a new dated JSON file with exclusive creation so exports never overwrite.
-function writeUniqueJsonFile(name: string, model: TableModel): string {
-  fs.mkdirSync(downloadsDir, { recursive: true });
-  const safeName = slugify(name) || 'powerbi-table';
-  const shortDate = new Date()
-    .toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    .toLowerCase()
-    .replace(/\s+/g, '-');
-  const serialized = `${JSON.stringify(model, null, 2)}\n`;
-
-  for (let sequence = 1; ; sequence += 1) {
-    const filePath = path.join(
-      downloadsDir,
-      `${safeName}-${shortDate}(${sequence}).json`
-    );
-    try {
-      fs.writeFileSync(filePath, serialized, { encoding: 'utf-8', flag: 'wx' });
-      return filePath;
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        'code' in error &&
-        error.code === 'EEXIST'
-      ) {
-        continue;
-      }
-      throw error;
-    }
-  }
-}
 
 // Finds the single Power BI matrix, collects all its rows, and writes a dated JSON file.
 export async function extractPowerBiMatrixToJson(
-  frame: Frame
+  frame: Frame,
+  options: { outputName?: string } = {}
 ): Promise<{ filePath: string; model: TableModel }> {
   const candidates: {
     locator: Locator;
@@ -579,6 +542,9 @@ export async function extractPowerBiMatrixToJson(
       collapsedRowCount
     }
   };
-  const filePath = writeUniqueJsonFile(model.name, model);
+  const filePath = writeUniqueJsonFile(
+    model,
+    options.outputName || slugify(model.name) || 'powerbi-table'
+  );
   return { filePath, model };
 }
