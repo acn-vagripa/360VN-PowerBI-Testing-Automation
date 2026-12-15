@@ -1,7 +1,7 @@
-Feature: Growth Drivers Dashboard - Executive Summary
+Feature: Executive Summary | Growth Drivers Dashboard
 
 #  Executive Summary is already displayed when Growth Drivers Dashboard is loaded
-  Scenario: Growth Drivers Dashboard - Executive Summary
+  Scenario: Executive Summary
     Given I execute authentication for Growth Engine "UAT"
     Then I wait for the page to load
     Then I wait for the dashboard report to finish loading

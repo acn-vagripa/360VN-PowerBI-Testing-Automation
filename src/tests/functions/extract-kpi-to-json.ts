@@ -23,17 +23,10 @@ import {
   RENDER_TIMEOUT_MS
 } from '../model/kpi.model.ts';
 import type { TableModel } from '../model/table.model.ts';
-import { downloadsDir } from '../support/utility.ts';
+import { downloadsDir, slugify, writeUniqueJsonFile } from '../support/utility.ts';
 
 function collectFrames(frame: Frame): Frame[] {
   return [frame, ...frame.childFrames().flatMap(collectFrames)];
-}
-
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 }
 
 function cleanText(text: string): string {
@@ -391,35 +384,6 @@ function buildTable(
   };
   return { type: 'table', data };
 }
-function writeUniqueJsonFile(name: string, model: KpiModel): string {
-  fs.mkdirSync(downloadsDir, { recursive: true });
-  const safeName = slugify(name) || 'powerbi-kpi';
-  const shortDate = new Date()
-    .toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    .toLowerCase()
-    .replace(/\s+/g, '-');
-  const serialized = `${JSON.stringify(model, null, 2)}\n`;
-
-  for (let sequence = 1; ; sequence += 1) {
-    const filePath = path.join(
-      downloadsDir,
-      `${safeName}-${shortDate}(${sequence}).json`
-    );
-    try {
-      fs.writeFileSync(filePath, serialized, { encoding: 'utf-8', flag: 'wx' });
-      return filePath;
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        'code' in error &&
-        error.code === 'EEXIST'
-      ) {
-        continue;
-      }
-      throw error;
-    }
-  }
-}
 
 // Reads the KPI visuals (text boxes, cards, image labels) from the report frames and writes a dated JSON file.
 export async function extractPowerBiKpiToJson(
@@ -526,6 +490,9 @@ export async function extractPowerBiKpiToJson(
     content.push(table);
   }
   const model: KpiModel = { header, subheader, content };
-  const filePath = writeUniqueJsonFile(header, model);
+  const filePath = writeUniqueJsonFile(
+    model,
+    options.outputName || slugify(header) || 'powerbi-kpi'
+  );
   return { filePath, model };
 }

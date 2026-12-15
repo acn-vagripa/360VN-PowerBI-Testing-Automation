@@ -221,6 +221,47 @@ export function toCsvField(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
 }
 
+export function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+// "Executive Summary | Growth Drivers Dashboard" -> "executive-summary.growth-drivers-dashboard"
+// Each "|"-separated part is slugified and the parts are joined with ".".
+export function featureOutputName(featureName: string | undefined): string | undefined {
+  const parts = (featureName ?? '').split('|').map(slugify).filter(Boolean);
+  return parts.length > 0 ? parts.join('.') : undefined;
+}
+
+// Writes `data` to downloads/<baseName>.<month>-<day>(<n>).json with exclusive creation, so exports never overwrite.
+// Callers build baseName as: featureOutputName(...) || slugify(<own name>) || '<fallback>'.
+export function writeUniqueJsonFile(data: unknown, baseName: string): string {
+  fs.mkdirSync(downloadsDir, { recursive: true });
+  const shortDate = new Date()
+    .toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    .toLowerCase()
+    .replace(/\s+/g, '-');
+  const serialized = `${JSON.stringify(data, null, 2)}\n`;
+
+  for (let sequence = 1; ; sequence += 1) {
+    const filePath = path.join(
+      downloadsDir,
+      `${baseName}.${shortDate}(${sequence}).json`,
+    );
+    try {
+      fs.writeFileSync(filePath, serialized, { encoding: 'utf-8', flag: 'wx' });
+      return filePath;
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
 export async function extractVisualDataViaOcr(frame: Frame, page: Page, destinationPath: string)
 {
   const visualSelectors = [

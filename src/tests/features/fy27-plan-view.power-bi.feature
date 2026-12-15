@@ -1,6 +1,6 @@
-Feature: Growth Drivers Dashboard - FY27 Plan View
+Feature: FY27 Plan View | Growth Drivers Dashboard
 
-  Scenario: Growth Drivers Dashboard - FY27 Plan View
+  Scenario: FY27 Plan View
     Given I execute authentication for Growth Engine "UAT"
     Then I wait for the page to load
     Then I wait for the dashboard report to finish loading
@@ -14,4 +14,5 @@ Feature: Growth Drivers Dashboard - FY27 Plan View
     Then I wait for 2 seconds
     Then I select the dropdown item "Canada"
     Then I wait for 2 seconds
+    Then I extract the Power BI matrix data to JSON
     Then Pause the test execution

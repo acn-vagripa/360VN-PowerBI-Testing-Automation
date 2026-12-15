@@ -11,6 +11,7 @@ import {
   uatUrl,
   prodUrl,
   downloadsDir,
+  featureOutputName,
   username,
   password,
   drillDownAllTableRows,
@@ -177,7 +178,9 @@ Then(
   'I extract the Power BI matrix data to JSON',
   async function (this: CustomWorld) {
     const frame = this.frame ?? (await waitForDashboardReportReady(this.page!));
-    const { filePath, model } = await extractPowerBiMatrixToJson(frame);
+    const { filePath, model } = await extractPowerBiMatrixToJson(frame, {
+      outputName: featureOutputName(this.featureName)
+    });
     console.log(
       `Extracted ${model.metadata.collectedRowCount} matrix rows to JSON: ${filePath}`
     );
@@ -255,7 +258,8 @@ Then('I extract the Power BI KPI data to JSON with card titles',
       cardTitles,
       cardSubtitles,
       referenceLabels,
-      tableTitles
+      tableTitles,
+      outputName: featureOutputName(this.featureName)
     });
     console.log(
       `Extracted ${model.content.length} KPI items to JSON: ${filePath}`

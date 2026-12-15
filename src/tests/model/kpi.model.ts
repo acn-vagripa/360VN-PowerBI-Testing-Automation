@@ -92,6 +92,8 @@ export interface RawKpiVisual {
 }
 
 export interface ExtractKpiOptions {
+  // Base name of the output file, from the feature name (see featureOutputName); falls back to the header.
+  outputName?: string;
   // Maps sha256 of an image label's bytes to its label, e.g. { 'ab12...': 'Win Rate' }.
   // Run once with the output hashes to build this map.
   knownImageLabels?: Record<string, string>;

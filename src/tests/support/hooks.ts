@@ -27,7 +27,8 @@ BeforeAll(async function () {
 });
 
 
-Before(async function (this: CustomWorld) {
+Before(async function (this: CustomWorld, { gherkinDocument }) {
+  this.featureName = gherkinDocument.feature?.name;
   this.browser = browser;
   // acceptDownloads is explicit (rather than relying on the default) since the Power BI "Export data" step depends on downloads being captured.
   this.context = await browser.newContext({ acceptDownloads: true });
