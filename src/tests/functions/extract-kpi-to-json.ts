@@ -7,47 +7,26 @@ import type {
   KpiLabel,
   KpiMetric,
   KpiModel,
-  KpiValue
+  KpiValue,
+  TableContent,
+  RawKpiVisual,
+  RawKpiImage,
+  RawKpiCell,
+  RawKpiGrid,
+  ExtractKpiOptions
 } from '../model/kpi.model.ts';
+
+import {
+  NOISE_PATTERN,
+  VALUE_PATTERN,
+  LOOSE_VALUE_PATTERN,
+  RENDER_TIMEOUT_MS,
+  DEFAULT_CARD_TITLES,
+  DEFAULT_TABLE_TITLES,
+  DEFAULT_REFERENCE_LABELS
+} from '../model/kpi.model.ts';
+import type { TableModel } from '../model/table.model.ts';
 import { downloadsDir } from '../support/utility.ts';
-
-interface RawKpiImage {
-  src: string | null;
-  alt: string | null;
-  hash: string | null;
-}
-
-// One cell of a "card (new)" visual: <h4> label, <p> value, plus any label images.
-interface RawKpiCell {
-  label: string;
-  value: string;
-  ariaLabel: string | null;
-  images: RawKpiImage[];
-}
-interface RawKpiVisual {
-  kind: 'textbox' | 'button' | 'grid' | 'card' | 'multirow' | 'slicer' | 'other';
-  ariaLabel: string | null;
-  text: string;
-  images: RawKpiImage[];
-  cells: RawKpiCell[];
-}
-
-export interface ExtractKpiOptions {
-  // Maps sha256 of an image label's bytes to its label, e.g. { 'ab12...': 'Win Rate' }.
-  // Run once with the output hashes to build this map.
-  knownImageLabels?: Record<string, string>;
-}
-
-// Same value formats as convert-powerbi-kpi.ts; order matters (specific first).
-const VALUE_PATTERN =
-  /\(\d+(?:\.\d+)?\)\s?bps|\d+(?:\.\d+)?\s?bps|\(\d+(?:\.\d+)?%\)|\d+(?:\.\d+)?%|\$\d[\d,]*(?:\.\d+)?[MK]?|\d{1,3}(?:,\d{3})+|\d+\.\d+/g;
-
-// Fallback when nothing matches the strict pattern: also accepts B/T suffixes, "x" multiples and bare numbers.
-const LOOSE_VALUE_PATTERN =
-  /\(\d+(?:\.\d+)?\)\s?bps|\d+(?:\.\d+)?\s?bps|\(\$?\d[\d,]*(?:\.\d+)?%?\)|-?\$?\d[\d,]*(?:\.\d+)?\s?(?:%|[KMBT]\b|x\b)?/g;
-const RENDER_TIMEOUT_MS = 30_000;
-
-const NOISE_PATTERN = /Scroll (?:up|down|left|right)|ⓘ\s*Note/gi;
 
 function collectFrames(frame: Frame): Frame[] {
   return [frame, ...frame.childFrames().flatMap(collectFrames)];
@@ -140,15 +119,60 @@ async function snapshotVisuals(frame: Frame): Promise<RawKpiVisual[]> {
         for (const cell of content.querySelectorAll(
           '.small-multiples-grid-cell-content'
         )) {
+          const heads = [...cell.querySelectorAll('h4')];
+          const values = [...cell.querySelectorAll('p')];
+          // Reference rows (e.g. "N/A", "(720)bps") live in span.referenceTextArea; their label is not in the DOM.
+          const extras: { label: string; value: string }[] = [];
+          for (const ref of cell.querySelectorAll('.referenceTextArea')) {
+            const value = textOf(ref.querySelector('.value'));
+            if (!value) continue;
+            extras.push({
+              label: textOf(ref.querySelector('.title')).replace(/:\s*$/, ''),
+              value
+            });
+          }
           cells.push({
-            label: textOf(cell.querySelector('h4')),
-            value: textOf(cell.querySelector('p')),
+            extras,
+            label: textOf(heads[0] ?? null),
+            value: textOf(values[0] ?? null),
             ariaLabel: cell.getAttribute('aria-label'),
             images: await readImages(cell)
           });
         }
       }
+      let grid: RawKpiGrid | undefined;
+      const gridEl = kind === 'grid' ? content.querySelector('[role="grid"]') : null;
+      if (gridEl) {
+        const num = (el: Element, attr: string): number | null => {
+          const n = Number(el.getAttribute(attr));
+          return el.hasAttribute(attr) && Number.isFinite(n) ? n : null;
+        };
+        grid = {
+          headers: [
+            ...gridEl.querySelectorAll('[role="columnheader"][aria-colindex]')
+          ].map((h) => ({
+            colIndex: num(h, 'aria-colindex') ?? 0,
+            label: textOf(h)
+          })),
+          rows: [...gridEl.querySelectorAll('[role="row"]')]
+            .filter((r) => r.querySelector('[role="rowheader"], [role="gridcell"]'))
+            .map((r) => ({
+              rowIndex: num(r, 'aria-rowindex'),
+              label: textOf(r.querySelector('[role="rowheader"]')),
+              cells: [...r.querySelectorAll('[role="gridcell"][aria-colindex]')].map(
+                (c) => ({ colIndex: num(c, 'aria-colindex') ?? 0, value: textOf(c) })
+              )
+            })),
+          rowCount: num(gridEl, 'aria-rowcount'),
+          colCount: num(gridEl, 'aria-colcount')
+        };
+      }
+      const titleEl = container.querySelector(
+        '.visualTitle, [class*="visualTitle"], [data-testid="visual-title"], .vcHeader .title, [role="heading"]:not(h4)'
+      );
       visuals.push({
+        grid,
+        title: textOf(titleEl),
         kind,
         // Only the container's own label; descendant labels are UI chrome (e.g. "Scroll up").
         ariaLabel: container.getAttribute('aria-label')?.trim() || null,
@@ -222,7 +246,9 @@ function imageLabel(
 // Builds a card straight from structured cells (label <h4> + value <p>), no regex guessing.
 function buildCellCard(
   visual: RawKpiVisual,
-  known: Record<string, string>
+  known: Record<string, string>,
+  titles: Record<string, string>,
+  refLabels: Record<string, string[]>
 ): CardContent | null {
   const metrics: KpiMetric[] = [];
   for (const [index, cell] of visual.cells.entries()) {
@@ -243,16 +269,39 @@ function buildCellCard(
     }
     if (!label.text) label.text = `Value ${index + 1}`;
     metrics.push({ label, value: parseValue(value) });
+    for (const [refIndex, extra] of cell.extras.entries()) {
+      const cardKey = metrics[0].label.text;
+      const mapped = refLabels[cardKey]?.[refIndex];
+      metrics.push({
+        label: {
+          text: extra.label || mapped || `${cardKey} reference ${refIndex + 1}`,
+          source: 'text'
+        },
+        value: parseValue(extra.value)
+      });
+    }
   }
   if (metrics.length === 0) return null;
-  return { type: 'card', data: { area: metrics[0].label.text, metrics } };
+  return {
+    type: 'card',
+    data: {
+      area:
+        visual.title ||
+        titles[metrics[0].label.text] ||
+        metrics[0].label.text,
+      metrics
+    }
+  };
 }
 function buildCard(
   visual: RawKpiVisual,
   known: Record<string, string>,
-  pattern: RegExp
+  pattern: RegExp,
+  titles: Record<string, string>,
+  refLabels: Record<string, string[]>
 ): CardContent | null {
-  if (visual.cells.length > 0) return buildCellCard(visual, known);
+  if (visual.cells.length > 0)
+    return buildCellCard(visual, known, titles, refLabels);
   const cleaned = cleanText(visual.text);
   const pairs = tokenize(cleaned, pattern);
   if (pairs.length === 0) return null;
@@ -273,12 +322,61 @@ function buildCard(
   });
 
   const area =
-    visual.ariaLabel && !/^page navigation/i.test(visual.ariaLabel)
+    visual.title
+      ? visual.title
+      : visual.ariaLabel && !/^page navigation/i.test(visual.ariaLabel)
       ? visual.ariaLabel
       : metrics[0].label.text;
   return { type: 'card', data: { area, metrics } };
 }
 
+function buildTable(
+  visual: RawKpiVisual,
+  titles: Record<string, string>
+): TableContent | null {
+  const grid = visual.grid;
+  if (!grid || grid.rows.length === 0) return null;
+  // colIndex 1 is the row-header column; data columns start at 2.
+  const headers = grid.headers.filter((h) => h.colIndex > 1 && h.label);
+  const columns = headers.map((h) => ({
+    id: `${slugify(h.label) || 'column'}-${h.colIndex}`,
+    label: h.label,
+    ariaColIndex: h.colIndex,
+    groupPath: []
+  }));
+  const rows = grid.rows.map((row, index) => ({
+    id: `${slugify(row.label) || 'row'}-${index}`,
+    label: row.label,
+    ariaRowIndex: row.rowIndex ?? undefined,
+    cells: Object.fromEntries(
+      columns.flatMap((column) => {
+        const cell = row.cells.find((c) => c.colIndex === column.ariaColIndex);
+        return cell
+          ? [[column.id, { value: cell.value, displayValue: cell.value }]]
+          : [];
+      })
+    )
+  }));
+  const name =
+    titles[columns[0]?.label ?? ''] ?? visual.title ?? columns[0]?.label ?? 'Table';
+  const data: TableModel = {
+    name,
+    columns,
+    rows,
+    metadata: {
+      extractedAt: new Date().toISOString(),
+      initialRenderedRowCount: grid.rows.length,
+      collectedRowCount: grid.rows.length,
+      declaredRowCount: grid.rowCount ?? undefined,
+      declaredColumnCount: grid.colCount ?? undefined,
+      virtualized: null,
+      reachedScrollEnd: true,
+      complete: true,
+      collapsedRowCount: 0
+    }
+  };
+  return { type: 'table', data };
+}
 function writeUniqueJsonFile(name: string, model: KpiModel): string {
   fs.mkdirSync(downloadsDir, { recursive: true });
   const safeName = slugify(name) || 'powerbi-kpi';
@@ -315,6 +413,9 @@ export async function extractPowerBiKpiToJson(
   options: ExtractKpiOptions = {}
 ): Promise<{ filePath: string; model: KpiModel }> {
   const known = options.knownImageLabels ?? {};
+  const titles = { ...DEFAULT_CARD_TITLES, ...options.cardTitles };
+  const tableTitles = { ...DEFAULT_TABLE_TITLES };
+  const refLabels = { ...DEFAULT_REFERENCE_LABELS, ...options.referenceLabels };
 
   // Visuals render lazily after a page switch, so poll until the card cells have values (or time out).
   const deadline = Date.now() + RENDER_TIMEOUT_MS;
@@ -325,11 +426,13 @@ export async function extractPowerBiKpiToJson(
       visuals.push(...(await snapshotVisuals(candidate)));
     }
     const cards = visuals.filter((visual) => visual.kind === 'card');
+    const grids = visuals.filter((visual) => visual.kind === 'grid');
     const rendered =
       cards.length > 0 &&
       cards.every((visual) =>
         visual.cells.some((cell) => cell.value || cell.ariaLabel)
-      );
+      ) &&
+      grids.every((visual) => (visual.grid?.rows.length ?? 0) > 0);
     if (rendered || Date.now() >= deadline) break;
     await frame.waitForTimeout(1000);
   }
@@ -363,7 +466,7 @@ export async function extractPowerBiKpiToJson(
       const key = `${cleaned}|${visual.images.map((image) => image.hash).join(',')}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const card = buildCard(visual, known, pattern);
+      const card = buildCard(visual, known, pattern, titles, refLabels);
       if (card) result.push(card);
     }
     return result;
@@ -392,6 +495,16 @@ export async function extractPowerBiKpiToJson(
     throw new Error(
       `No KPI values were recognised in the Power BI report (${visuals.length} visuals read). Debug dump: ${debugPath}`
     );
+  }
+  const seenTables = new Set<string>();
+  for (const visual of visuals) {
+    if (visual.kind !== 'grid') continue;
+    const table = buildTable(visual, tableTitles);
+    if (!table) continue;
+    const key = JSON.stringify(table.data.rows.map((r) => [r.label, r.cells]));
+    if (seenTables.has(key)) continue;
+    seenTables.add(key);
+    content.push(table);
   }
   const model: KpiModel = { header, subheader, content };
   const filePath = writeUniqueJsonFile(header, model);
