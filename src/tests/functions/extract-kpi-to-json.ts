@@ -20,10 +20,7 @@ import {
   NOISE_PATTERN,
   VALUE_PATTERN,
   LOOSE_VALUE_PATTERN,
-  RENDER_TIMEOUT_MS,
-  DEFAULT_CARD_TITLES,
-  DEFAULT_TABLE_TITLES,
-  DEFAULT_REFERENCE_LABELS
+  RENDER_TIMEOUT_MS
 } from '../model/kpi.model.ts';
 import type { TableModel } from '../model/table.model.ts';
 import { downloadsDir } from '../support/utility.ts';
@@ -251,14 +248,19 @@ function imageLabel(
   return { text: '', source: 'unknown', image: base };
 }
 
+// Labels supplied by the caller (the Cucumber feature); the extractor holds no hard-coded names.
+type DeclaredLabels = Required<
+  Pick<ExtractKpiOptions, 'cardTitles' | 'cardSubtitles' | 'referenceLabels' | 'tableTitles'>
+>;
+
 // Builds a card straight from structured cells (label <h4> + value <p>), no regex guessing.
 function buildCellCard(
   visual: RawKpiVisual,
   known: Record<string, string>,
-  titles: Record<string, string>,
-  refLabels: Record<string, string[]>
+  declared: DeclaredLabels
 ): CardContent | null {
   const metrics: KpiMetric[] = [];
+  let refCount = 0; // reference rows are numbered across the whole card, in DOM order
   for (const [index, cell] of visual.cells.entries()) {
     // aria-label looks like "Sales, $7,178M card"; use it when the h4/p are empty.
     const aria = /^(.*),\s*(.*?)\s+card$/i.exec(cell.ariaLabel ?? '');
@@ -277,12 +279,13 @@ function buildCellCard(
     }
     if (!label.text) label.text = `Value ${index + 1}`;
     metrics.push({ label, value: parseValue(value) });
-    for (const [refIndex, extra] of cell.extras.entries()) {
+    for (const extra of cell.extras) {
       const cardKey = metrics[0].label.text;
-      const mapped = refLabels[cardKey]?.[refIndex];
+      const mapped = declared.referenceLabels[cardKey]?.[refCount];
+      refCount += 1;
       metrics.push({
         label: {
-          text: extra.label || mapped || `${cardKey} reference ${refIndex + 1}`,
+          text: extra.label || mapped || `${cardKey} reference ${refCount}`,
           source: 'text'
         },
         value: parseValue(extra.value)
@@ -290,11 +293,13 @@ function buildCellCard(
     }
   }
   if (metrics.length === 0) return null;
+  const firstLabel = metrics[0].label.text;
+  const subtitle = declared.cardSubtitles[firstLabel];
   return {
     type: 'card',
     data: {
-      area:
-        visual.title || titles[metrics[0].label.text] || metrics[0].label.text,
+      area: visual.title || declared.cardTitles[firstLabel] || firstLabel,
+      ...(subtitle ? { subtitle } : {}),
       metrics
     }
   };
@@ -303,11 +308,9 @@ function buildCard(
   visual: RawKpiVisual,
   known: Record<string, string>,
   pattern: RegExp,
-  titles: Record<string, string>,
-  refLabels: Record<string, string[]>
+  declared: DeclaredLabels
 ): CardContent | null {
-  if (visual.cells.length > 0)
-    return buildCellCard(visual, known, titles, refLabels);
+  if (visual.cells.length > 0) return buildCellCard(visual, known, declared);
   const cleaned = cleanText(visual.text);
   const pairs = tokenize(cleaned, pattern);
   if (pairs.length === 0) return null;
@@ -366,9 +369,9 @@ function buildTable(
     };
   });
   const name =
-    titles[columns[0]?.label ?? ''] ??
-    visual.title ??
-    columns[0]?.label ??
+    titles[columns[0]?.label ?? ''] ||
+    visual.title ||
+    columns[0]?.label ||
     'Table';
   const data: TableModel = {
     name,
@@ -424,9 +427,13 @@ export async function extractPowerBiKpiToJson(
   options: ExtractKpiOptions = {}
 ): Promise<{ filePath: string; model: KpiModel }> {
   const known = options.knownImageLabels ?? {};
-  const titles = { ...DEFAULT_CARD_TITLES, ...options.cardTitles };
-  const tableTitles = { ...DEFAULT_TABLE_TITLES };
-  const refLabels = { ...DEFAULT_REFERENCE_LABELS, ...options.referenceLabels };
+  const declared: DeclaredLabels = {
+    cardTitles: options.cardTitles ?? {},
+    cardSubtitles: options.cardSubtitles ?? {},
+    referenceLabels: options.referenceLabels ?? {},
+    tableTitles: options.tableTitles ?? {}
+  };
+  const tableTitles = declared.tableTitles;
 
   // Visuals render lazily after a page switch, so poll until the card cells have values (or time out).
   const deadline = Date.now() + RENDER_TIMEOUT_MS;
@@ -475,7 +482,7 @@ export async function extractPowerBiKpiToJson(
       const key = `${cleaned}|${visual.images.map((image) => image.hash).join(',')}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const card = buildCard(visual, known, pattern, titles, refLabels);
+      const card = buildCard(visual, known, pattern, declared);
       if (card) result.push(card);
     }
     return result;

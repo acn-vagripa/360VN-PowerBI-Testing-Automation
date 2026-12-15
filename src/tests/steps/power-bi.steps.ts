@@ -1,4 +1,4 @@
-import { Given, Then } from '@cucumber/cucumber';
+import { Given, Then, type DataTable } from '@cucumber/cucumber';
 import fs from 'fs';
 import path from 'path';
 import type { CustomWorld } from '../support/world';
@@ -21,6 +21,7 @@ import {
 } from '../support/utility.ts';
 import { extractPowerBiMatrixToJson } from '../functions/extract-table-to-json.ts';
 import { extractPowerBiKpiToJson } from '../functions/extract-kpi-to-json.ts';
+import { ocrReport, similarity } from '../functions/ocr-card-titles.ts';
 import { expect } from '@playwright/test';
 import { events } from '../support/events.ts';
 
@@ -190,6 +191,74 @@ Then(
     const { filePath, model } = await extractPowerBiKpiToJson(frame);
     console.log(
       `Extracted ${model.content.length} KPI cards to JSON: ${filePath}`
+    );
+  }
+);
+
+// The feature lists only the expected card titles. OCR reads the screen, each declared title is matched to the card it
+// belongs to (and must match closely, or the test fails), then OCR also supplies subtitles, reference labels and table
+// titles before the KPI data is extracted.
+// TODO: Even the title is not declared in the feature, OCR will attempt to match it to the correct card.
+Then('I extract the Power BI KPI data to JSON with card titles',
+  async function (this: CustomWorld, table: DataTable) {
+    const declaredTitles = table.hashes().map((row) => row['Card title']);
+
+    const frame = this.frame ?? (await waitForDashboardReportReady(this.page!));
+    const ocr = await ocrReport(this.page!, frame);
+
+    const cardTitles: Record<string, string> = {};
+    const cardSubtitles: Record<string, string> = {};
+    const referenceLabels: Record<string, string[]> = {};
+    const failures: string[] = [];
+    const used = new Set<(typeof ocr.cards)[number]>();
+
+    for (const expected of declaredTitles) {
+      let best: (typeof ocr.cards)[number] | undefined;
+      let bestScore = 0;
+      for (const card of ocr.cards) {
+        if (used.has(card)) continue;
+        const score = similarity(card.title, expected);
+        if (score > bestScore) {
+          best = card;
+          bestScore = score;
+        }
+      }
+      console.log(
+        `Card title "${expected}": OCR "${best?.title ?? '(none)'}" (${bestScore.toFixed(2)})` +
+          (best?.subtitle ? ` | subtitle: "${best.subtitle}"` : '')
+      );
+      if (!best || bestScore < 0.8) {
+        failures.push(
+          `"${expected}" was not found on screen (closest OCR: "${best?.title ?? ''}")`
+        );
+        continue;
+      }
+      used.add(best);
+      cardTitles[best.firstLabel] = expected;
+      if (best.subtitle) cardSubtitles[best.firstLabel] = best.subtitle;
+      if (best.referenceLabels.some(Boolean)) {
+        referenceLabels[best.firstLabel] = best.referenceLabels;
+      }
+    }
+    if (failures.length > 0) {
+      throw new Error(`Card title mismatch:\n${failures.join('\n')}`);
+    }
+
+    const tableTitles = Object.fromEntries(
+      ocr.tables
+        .filter((t) => t.title)
+        .map((t) => [t.firstHeader, t.title])
+    );
+    console.log(`OCR table titles: ${JSON.stringify(tableTitles)}`);
+
+    const { filePath, model } = await extractPowerBiKpiToJson(frame, {
+      cardTitles,
+      cardSubtitles,
+      referenceLabels,
+      tableTitles
+    });
+    console.log(
+      `Extracted ${model.content.length} KPI items to JSON: ${filePath}`
     );
   }
 );

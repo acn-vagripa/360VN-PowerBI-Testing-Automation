@@ -27,6 +27,7 @@ export interface CardContent {
 
 export interface KpiCard {
   area: string; // e.g. "Win Rate", "Sales GiLC"
+  subtitle?: string; // small text under the title bar, e.g. "(Notice: ...)"
   metrics: KpiMetric[];
 }
 
@@ -94,29 +95,33 @@ export interface ExtractKpiOptions {
   // Maps sha256 of an image label's bytes to its label, e.g. { 'ab12...': 'Win Rate' }.
   // Run once with the output hashes to build this map.
   knownImageLabels?: Record<string, string>;
-  // Card titles / reference labels are drawn as report background art, not DOM text.
-  // Keyed by the card's first metric label, e.g. { Sales: 'Sales (GiLC)' }.
+  // Titles, subtitles and reference labels are not in the DOM text. They are declared by the
+  // caller (the Cucumber feature); nothing is hard-coded here. All are keyed by the card's
+  // first metric label, e.g. { Sales: 'Sales (GiLC)' }.
   cardTitles?: Record<string, string>;
+  cardSubtitles?: Record<string, string>;
   // Keyed by the card's first metric label, then the reference row order.
   referenceLabels?: Record<string, string[]>;
+  // Keyed by the table's first data column header, e.g. { 'Win $': 'Wins and Win Rates' }.
+  tableTitles?: Record<string, string>;
 }
-export const DEFAULT_CARD_TITLES: Record<string, string> = {
-  Sales: 'Sales (GiLC)',
-  Revenue: 'Revenue (GiLC)',
-  'Delivered CCI': 'Delivered CCI (YoY)',
-  'GD Index for Sales': 'GD Index',
-  'Chg FTE': 'Chargeable FTE',
-  'Won CCI': 'Won CCI % (YoY)'
-};
-// Table titles are report art too; keyed by the first data column header.
-export const DEFAULT_TABLE_TITLES: Record<string, string> = {
-  'Win $': 'Wins and Win Rates',
-  'Qualified Pipeline': 'Qualified Pipeline (YoY in CC)'
-};
-export const DEFAULT_REFERENCE_LABELS: Record<string, string[]> = {
-  Revenue: ['GiLC vs POV'],
-  'Won CCI': ['Gap to WATM', 'YoY Gap to WATM']
-};
+
+
+// Height of the title strip directly above each visual, in CSS px. Adjust if the crop is off.
+export const TITLE_BAR_HEIGHT_PX = 36;
+
+export interface OcrCard {
+  firstLabel: string; // first metric label, used to join OCR results to the extracted card
+  title: string;
+  subtitle: string;
+  referenceLabels: string[]; // small labels beside reference values, in DOM order ('' if unreadable)
+}
+
+export interface OcrTable {
+  firstHeader: string; // first data column header, used to join OCR results to the extracted table
+  title: string;
+}
+
 
 // Same value formats as convert-powerbi-kpi.ts; order matters (specific first).
 export const VALUE_PATTERN =
