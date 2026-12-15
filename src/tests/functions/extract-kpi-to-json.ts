@@ -82,8 +82,7 @@ async function snapshotVisuals(frame: Frame): Promise<RawKpiVisual[]> {
       // The new card visual is itself role="grid", so check the visual class before the grid role.
       const kind: RawKpiVisual['kind'] = className.includes('visual-cardVisual')
         ? 'card'
-        : className.includes('visual-pivotTable') ||
-            className.includes('visual-tableEx')
+        : className.includes('visual-pivotTable') || className.includes('visual-tableEx')
           ? 'grid'
           : className.includes('visual-multiRowCard')
             ? 'multirow'
@@ -94,18 +93,21 @@ async function snapshotVisuals(frame: Frame): Promise<RawKpiVisual[]> {
                 : className.includes('slicer') || className.includes('Slicer')
                   ? 'slicer'
                   : content.querySelector('[role="grid"]')
-                    ? 'grid'
-                    : 'other';
-      const readImages = async (
-        root: Element
-      ): Promise<RawKpiImage[]> => {
+                    ? 'grid' : 'other';
+      // Buttons and slicers never reach the output; skip their text/image work on every poll.
+      if (kind === 'button' || kind === 'slicer') continue;
+      const readImages = async (root: Element): Promise<RawKpiImage[]> => {
         const found: RawKpiImage[] = [];
         for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
           if (img.classList.contains('backgroundImage')) continue;
           found.push({
             src: img.getAttribute('src'),
             alt: img.getAttribute('alt') ?? img.getAttribute('title'),
-            hash: img.src ? await hashImage(img) : null
+            // Hash only when the image has no alt/title text to label it.
+            hash:
+              img.src && !(img.getAttribute('alt') ?? img.getAttribute('title'))
+                ? await hashImage(img)
+                : null
           });
         }
         return found;
@@ -141,7 +143,8 @@ async function snapshotVisuals(frame: Frame): Promise<RawKpiVisual[]> {
         }
       }
       let grid: RawKpiGrid | undefined;
-      const gridEl = kind === 'grid' ? content.querySelector('[role="grid"]') : null;
+      const gridEl =
+        kind === 'grid' ? content.querySelector('[role="grid"]') : null;
       if (gridEl) {
         const num = (el: Element, attr: string): number | null => {
           const n = Number(el.getAttribute(attr));
@@ -155,13 +158,18 @@ async function snapshotVisuals(frame: Frame): Promise<RawKpiVisual[]> {
             label: textOf(h)
           })),
           rows: [...gridEl.querySelectorAll('[role="row"]')]
-            .filter((r) => r.querySelector('[role="rowheader"], [role="gridcell"]'))
+            .filter((r) =>
+              r.querySelector('[role="rowheader"], [role="gridcell"]')
+            )
             .map((r) => ({
               rowIndex: num(r, 'aria-rowindex'),
               label: textOf(r.querySelector('[role="rowheader"]')),
-              cells: [...r.querySelectorAll('[role="gridcell"][aria-colindex]')].map(
-                (c) => ({ colIndex: num(c, 'aria-colindex') ?? 0, value: textOf(c) })
-              )
+              cells: [
+                ...r.querySelectorAll('[role="gridcell"][aria-colindex]')
+              ].map((c) => ({
+                colIndex: num(c, 'aria-colindex') ?? 0,
+                value: textOf(c)
+              }))
             })),
           rowCount: num(gridEl, 'aria-rowcount'),
           colCount: num(gridEl, 'aria-colcount')
@@ -181,7 +189,7 @@ async function snapshotVisuals(frame: Frame): Promise<RawKpiVisual[]> {
           content.textContent ||
           (container as HTMLElement).innerText ||
           '',
-        images: await readImages(content),
+        images: kind === 'grid' ? [] : await readImages(content),
         cells
       });
     }
@@ -286,9 +294,7 @@ function buildCellCard(
     type: 'card',
     data: {
       area:
-        visual.title ||
-        titles[metrics[0].label.text] ||
-        metrics[0].label.text,
+        visual.title || titles[metrics[0].label.text] || metrics[0].label.text,
       metrics
     }
   };
@@ -321,10 +327,9 @@ function buildCard(
     return { label, value: parseValue(pair.raw) };
   });
 
-  const area =
-    visual.title
-      ? visual.title
-      : visual.ariaLabel && !/^page navigation/i.test(visual.ariaLabel)
+  const area = visual.title
+    ? visual.title
+    : visual.ariaLabel && !/^page navigation/i.test(visual.ariaLabel)
       ? visual.ariaLabel
       : metrics[0].label.text;
   return { type: 'card', data: { area, metrics } };
@@ -344,21 +349,27 @@ function buildTable(
     ariaColIndex: h.colIndex,
     groupPath: []
   }));
-  const rows = grid.rows.map((row, index) => ({
-    id: `${slugify(row.label) || 'row'}-${index}`,
-    label: row.label,
-    ariaRowIndex: row.rowIndex ?? undefined,
-    cells: Object.fromEntries(
-      columns.flatMap((column) => {
-        const cell = row.cells.find((c) => c.colIndex === column.ariaColIndex);
-        return cell
-          ? [[column.id, { value: cell.value, displayValue: cell.value }]]
-          : [];
-      })
-    )
-  }));
+  const rows = grid.rows.map((row, index) => {
+    const byCol = new Map(row.cells.map((c) => [c.colIndex, c.value]));
+    return {
+      id: `${slugify(row.label) || 'row'}-${index}`,
+      label: row.label,
+      ariaRowIndex: row.rowIndex ?? undefined,
+      cells: Object.fromEntries(
+        columns.flatMap((column) => {
+          const value = byCol.get(column.ariaColIndex);
+          return value === undefined
+            ? []
+            : [[column.id, { value, displayValue: value }]];
+        })
+      )
+    };
+  });
   const name =
-    titles[columns[0]?.label ?? ''] ?? visual.title ?? columns[0]?.label ?? 'Table';
+    titles[columns[0]?.label ?? ''] ??
+    visual.title ??
+    columns[0]?.label ??
+    'Table';
   const data: TableModel = {
     name,
     columns,
@@ -421,10 +432,9 @@ export async function extractPowerBiKpiToJson(
   const deadline = Date.now() + RENDER_TIMEOUT_MS;
   let visuals: RawKpiVisual[] = [];
   for (;;) {
-    visuals = [];
-    for (const candidate of collectFrames(frame)) {
-      visuals.push(...(await snapshotVisuals(candidate)));
-    }
+    visuals = (
+      await Promise.all(collectFrames(frame).map(snapshotVisuals))
+    ).flat();
     const cards = visuals.filter((visual) => visual.kind === 'card');
     const grids = visuals.filter((visual) => visual.kind === 'grid');
     const rendered =
@@ -434,7 +444,7 @@ export async function extractPowerBiKpiToJson(
       ) &&
       grids.every((visual) => (visual.grid?.rows.length ?? 0) > 0);
     if (rendered || Date.now() >= deadline) break;
-    await frame.waitForTimeout(1000);
+    await frame.waitForTimeout(500);
   }
   if (visuals.length === 0) {
     throw new Error(
@@ -461,8 +471,7 @@ export async function extractPowerBiKpiToJson(
       )
         continue;
       const cleaned = cleanText(visual.text);
-      if (visual.kind === 'textbox' && !new RegExp(pattern.source).test(cleaned))
-        continue;
+      if (visual.kind === 'textbox' && cleaned.search(pattern) === -1) continue;
       const key = `${cleaned}|${visual.images.map((image) => image.hash).join(',')}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -476,7 +485,10 @@ export async function extractPowerBiKpiToJson(
   if (content.length === 0) {
     // Dump what was actually read so the patterns/selectors can be adjusted.
     fs.mkdirSync(downloadsDir, { recursive: true });
-    const debugPath = path.join(downloadsDir, `powerbi-kpi-debug-${Date.now()}.json`);
+    const debugPath = path.join(
+      downloadsDir,
+      `powerbi-kpi-debug-${Date.now()}.json`
+    );
     fs.writeFileSync(
       debugPath,
       JSON.stringify(
