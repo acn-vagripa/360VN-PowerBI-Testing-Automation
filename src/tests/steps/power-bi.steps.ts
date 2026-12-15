@@ -20,6 +20,7 @@ import {
   selectSlicerItem
 } from '../support/utility.ts';
 import { extractPowerBiMatrixToJson } from '../functions/extract-table-to-json.ts';
+import { extractPowerBiKpiToJson } from '../functions/extract-kpi-to-json.ts';
 import { expect } from '@playwright/test';
 import { events } from '../support/events.ts';
 
@@ -178,6 +179,17 @@ Then(
     const { filePath, model } = await extractPowerBiMatrixToJson(frame);
     console.log(
       `Extracted ${model.metadata.collectedRowCount} matrix rows to JSON: ${filePath}`
+    );
+  }
+);
+
+Then(
+  'I extract the Power BI KPI data to JSON',
+  async function (this: CustomWorld) {
+    const frame = this.frame ?? (await waitForDashboardReportReady(this.page!));
+    const { filePath, model } = await extractPowerBiKpiToJson(frame);
+    console.log(
+      `Extracted ${model.content.length} KPI cards to JSON: ${filePath}`
     );
   }
 );
